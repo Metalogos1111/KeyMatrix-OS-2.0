@@ -2,8 +2,8 @@ import { sha256Canonical, canonicalStringify } from './canonicalHash';
 
 export interface DrProbeResult {
   region: 'ap-northeast-1' | 'eu-central-1';
-  verifyJwt: boolean;
-  invocation: 'PERFORMED' | 'NOT_PERFORMED';
+  verifyJwt: boolean | null;
+  invocation: 'PERFORMED' | 'NOT_PERFORMED';\n  evidenceSource: 'SYNTHETIC_FIXTURE';\n  fixtureHashMatch: boolean;\n  runtimeObserved: false;
   deploymentStatus: string;
   fetchedHash: string;
   recomputedHash: string;
@@ -21,7 +21,7 @@ export async function kmPa3DrProbe(
   forceRemediated: boolean = true
 ): Promise<DrProbeResult> {
   // Simulate JWT verification & DB fetch
-  const verifyJwt = true;
+  const verifyJwt = null;
 
   // Mock runtime state
   const runtimeStatePayload = {
