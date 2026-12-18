@@ -1,4 +1,4 @@
-import { canonicalStringify, sha256Canonical } from './canonicalHash';
+import { canonicalStringifyV2, sha256CanonicalV2 } from './canonicalHash';
 
 export interface CrossSystemNodeState {
   systemId: 'PRIMARY_BAKU' | 'DR_FRANKFURT' | 'EDGE_SINGAPORE';
@@ -7,13 +7,13 @@ export interface CrossSystemNodeState {
   rawStatus: 'PENDING_RUNTIME_RECOVERY' | 'PASS_CONTROLLED_EXTERNAL_RECOVERY' | 'SYNCED';
   rawHash: string;
   canonicalHash: string;
-  serializationType: 'UNCANONICALIZED_RAW' | 'CANONICAL_HASH_001';
+  serializationType: 'UNCANONICALIZED_RAW' | 'CANONICAL_HASH_002' | 'CANONICAL_HASH_002';
   verified: boolean;
 }
 
 export interface CanonicalSerializationReport {
   timestamp: string;
-  specVersion: 'HASH-001-CANONICAL-v1';
+  specVersion: 'HASH-002-CANONICAL-v2';
   primaryBeforeHash: string;
   drBeforeHash: string;
   reconciliationStatus: 'MATCHED' | 'DISCREPANCY';
@@ -28,7 +28,7 @@ export interface CanonicalSerializationReport {
 
 /** Canonical JSON serialization used by local fixture calculations. */
 export function canonicalSerializeJson(input: any): string {
-  return canonicalStringify(input);
+  return canonicalStringifyV2(input);
 }
 
 /**
@@ -46,7 +46,7 @@ export function canonicalPostgresText(rawRow: string): string {
 
 /** Calculates a local deterministic hash; it does not bind a database record. */
 export function computeCanonicalHash(payload: Record<string, any>): string {
-  return `0x${sha256Canonical(payload)}`;
+  return `0x${sha256CanonicalV2(payload)}`;
 }
 
 /**
@@ -115,7 +115,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
 
   return {
     timestamp: new Date().toISOString(),
-    specVersion: 'HASH-001-CANONICAL-v1',
+    specVersion: 'HASH-002-CANONICAL-v2',
     primaryBeforeHash: primaryRawHash,
     drBeforeHash: drRawHash,
     reconciliationStatus: hashesMatch ? 'MATCHED' : 'DISCREPANCY',
