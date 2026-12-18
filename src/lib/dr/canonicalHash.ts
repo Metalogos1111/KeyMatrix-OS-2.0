@@ -3,11 +3,9 @@ import CryptoJS from 'crypto-js';
 export const KM_AUTH_HASH_V1 = 'KM-AUTH-HASH-V1';
 
 /**
- * Recursive canonical JSON stringifier (RFC 8785 style)
- * - Alphabetically sorted object keys at all nesting levels
- * - No whitespace, compact representation
- * - Normalizes strings to UTF-8 NFC
- * - Number formatting without exponent drift
+ * Deterministic JSON serialization for evidence hashing.
+ * Object keys are sorted by UTF-16 code units and ECMAScript number formatting
+ * is preserved. Unsupported values fail closed; no rounding or Unicode folding.
  */
 function assertUnicodeScalarString(value: string): void {
   for (let i = 0; i < value.length; i++) {
