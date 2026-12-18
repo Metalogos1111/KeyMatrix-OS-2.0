@@ -44,7 +44,14 @@ function stringifyCanonical(value: any, ancestors: Set<object>): string {
       ancestors.add(value);
       try {
         if (Array.isArray(value)) {
-          return `[${value.map((item) => stringifyCanonical(item, ancestors)).join(',')}]`;
+          const items: string[] = [];
+          for (let i = 0; i < value.length; i++) {
+            if (!Object.prototype.hasOwnProperty.call(value, i)) {
+              throw new TypeError('Canonical JSON does not support sparse arrays');
+            }
+            items.push(stringifyCanonical(value[i], ancestors));
+          }
+          return `[${items.join(',')}]`;
         }
 
         const prototype = Object.getPrototypeOf(value);
