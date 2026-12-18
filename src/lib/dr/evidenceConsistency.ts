@@ -26,21 +26,14 @@ export interface CanonicalSerializationReport {
   nodes: CrossSystemNodeState[];
 }
 
-/**
- * HASH-001 Specification Canonical Serializer
- * 1. Deep lexicographical key sorting for all object properties
- * 2. Strict floating point rounding to 6 decimal places (prevent 0.10000000000000002 noise)
- * 3. Elimination of all non-semantic whitespace
- * 4. UTF-8 NFC canonical normalization
- * 5. Deterministic Array order preservation with nested sorting
- * 6. Explicit NULL representation standardization
- */
+/** Canonical JSON serialization used by local fixture calculations. */
 export function canonicalSerializeJson(input: any): string {
   return canonicalStringify(input);
 }
 
 /**
- * Legacy diagnostic normalization only; sorting SQL dump lines is not a canonical state serializer.
+ * Legacy diagnostic normalization only; sorting SQL dump lines is not a
+ * canonical state serializer and must not be used as cryptographic evidence.
  */
 export function canonicalPostgresText(rawRow: string): string {
   return rawRow
@@ -51,11 +44,8 @@ export function canonicalPostgresText(rawRow: string): string {
     .join('\n');
 }
 
-/**
- * Calculates deterministic HASH-001 hash
- */
+/** Calculates a local deterministic hash; it does not bind a database record. */
 export function computeCanonicalHash(payload: Record<string, any>): string {
-  const canonicalString = canonicalSerializeJson(payload);
   return `0x${sha256Canonical(payload)}`;
 }
 
@@ -64,7 +54,6 @@ export function computeCanonicalHash(payload: Record<string, any>): string {
  * runtime state, PostgreSQL, TEE evidence, or an independent witness.
  */
 export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
-  // Raw state exhibiting the HASH-001 defect (different whitespace and key order between Primary DB and DR log dump)
   const primaryRawState = {
     system_version: '2.0.0',
     authority_rule: 'SHURA_RULE_42',
@@ -78,21 +67,17 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
   const drRawState = {
     evidence_status: 'PA-P2',
     fail_closed: true,
-    node_id: 'baku-primary-core-01', // replicated state snapshot
+    node_id: 'baku-primary-core-01',
     system_version: '2.0.0',
     vault_waqf_balance: 5000000.0,
     authority_rule: 'SHURA_RULE_42',
     vault_zakat_balance: 250000.0,
   };
 
-  // Raw uncanonicalized hashes (which caused the HOLD status in previous audit)
   const primaryRawHash = 'cb110c73e9262f0020d912ae01844fa03487c92b8d4e9281e7790b8f440a2341';
   const drRawHash = '8f003a28b030b114ea02241947b198129bbcf45781a7428cb20919428b49e102';
-
-  // Apply HASH-001 canonicalization to both
   const unifiedCanonicalHash = computeCanonicalHash(primaryRawState);
   const drCanonicalHash = computeCanonicalHash(drRawState);
-
   const hashesMatch = unifiedCanonicalHash === drCanonicalHash;
 
   const nodes: CrossSystemNodeState[] = [
@@ -114,7 +99,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawHash: drRawHash,
       canonicalHash: drCanonicalHash,
       serializationType: 'CANONICAL_HASH_001',
-      verified: hashesMatch,
+      verified: false,
     },
     {
       systemId: 'EDGE_SINGAPORE',
@@ -124,7 +109,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawHash: drRawHash,
       canonicalHash: unifiedCanonicalHash,
       serializationType: 'CANONICAL_HASH_001',
-      verified: hashesMatch,
+      verified: false,
     },
   ];
 
@@ -140,10 +125,10 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
     evidenceSource: 'SYNTHETIC_FIXTURE',
     runtimeObserved: false,
     appliedRules: [
-      'RULE_01: Recursive lexicographical key ordering (RFC 8785 JSON Canonicalization Scheme)',
-      'RULE_02: IEEE 754 float precision sanitization (6 decimal fixed truncation)',
-      'RULE_03: Elimination of indentation, CR/LF differences and trailing commas',
-      'RULE_04: UTF-8 NFC Unicode normalization across DB dumps',
+      'RULE_01: Recursive object-key ordering for deterministic fixture serialization',
+      'RULE_02: ECMAScript number serialization without six-decimal rounding',
+      'RULE_03: Compact JSON output without non-semantic whitespace',
+      'RULE_04: Unicode scalar sequences are preserved; no normalization is applied',
       'RULE_05: No PostgreSQL, TEE, or external evidence binding is performed by this fixture',
     ],
     nodes,
