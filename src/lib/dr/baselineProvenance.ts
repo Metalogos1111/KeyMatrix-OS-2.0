@@ -15,6 +15,7 @@ export interface BaselineEvent {
 export interface BaselineSnapshot {
   snapshotId: string;
   version: string;
+  hashVersion: 'KM-AUTH-HASH-V2';
   height: number;
   timestamp: string;
   previousSnapshotHash: string;
@@ -110,6 +111,7 @@ export function captureIndependentBaseline(
   return {
     snapshotId,
     version: 'KM-MASTER-002-v0.6',
+    hashVersion: 'KM-AUTH-HASH-V2',
     height: chainedEvents.length,
     timestamp: new Date().toISOString(),
     previousSnapshotHash,
