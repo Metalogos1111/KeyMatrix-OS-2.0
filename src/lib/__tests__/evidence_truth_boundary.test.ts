@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalStringify } from '../dr/canonicalHash';
+import { canonicalStringifyV1, canonicalStringifyV2, verifyCanonicalHashSample } from '../dr/canonicalHash';
 import { reconcileCrossSystemEvidence } from '../dr/evidenceConsistency';
 import { recomputeDbHashes } from '../authority/dbBinding';
 import { kmPa3DrProbe } from '../dr/observerProbe';
@@ -7,17 +7,17 @@ import { captureIndependentBaseline, DEFAULT_BASELINE_EVENTS, verifyAndReplayBas
 
 describe('Evidence truth boundary', () => {
   it('preserves distinct fractional values and Unicode code-point sequences', () => {
-    expect(canonicalStringify({ value: 1.0000001 })).not.toBe(canonicalStringify({ value: 1.0000002 }));
+    expect(canonicalStringifyV2({ value: 1.0000001 })).not.toBe(canonicalStringifyV2({ value: 1.0000002 }));
     expect(canonicalStringify({ value: '\u00e9' })).not.toBe(canonicalStringify({ value: 'e\u0301' }));
   });
 
-  it('rejects values that cannot be represented unambiguously as canonical JSON', () => {
-    expect(() => canonicalStringify({ value: undefined })).toThrow();
-    expect(() => canonicalStringify({ value: Number.NaN })).toThrow();
-    expect(() => canonicalStringify(new Array(1))).toThrow();
+  it('keeps legacy V1 hashes stable and exposes their compatibility sample', () => {\n    expect(verifyCanonicalHashSample().matchesExpected).toBe(true);\n    expect(canonicalStringifyV1({ value: 1.0000001 })).toBe(canonicalStringifyV1({ value: 1.0000002 }));\n    expect(canonicalStringifyV2({ value: 1.0000001 })).not.toBe(canonicalStringifyV2({ value: 1.0000002 }));\n  });\n\n  it('rejects values that cannot be represented unambiguously as canonical JSON', () => {
+    expect(() => canonicalStringifyV2({ value: undefined })).toThrow();
+    expect(() => canonicalStringifyV2({ value: Number.NaN })).toThrow();
+    expect(() => canonicalStringifyV2(new Array(1))).toThrow();
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
-    expect(() => canonicalStringify(cyclic)).toThrow();
+    expect(() => canonicalStringifyV2(cyclic)).toThrow();
   });
 
   it('does not promote a synthetic cross-system hash comparison', () => {
