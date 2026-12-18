@@ -96,19 +96,13 @@ export function sha256Canonical(obj: any): string {
  * Re-hashes raw PostgreSQL text or JSON payload string deterministically
  */
 export function rehashRuntimeState(runtimeStateText: string): string {
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(runtimeStateText);
-    return sha256Canonical(parsed);
+    parsed = JSON.parse(runtimeStateText);
   } catch {
-    // Fallback for sanitized row text
-    const sanitized = runtimeStateText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0 && !line.startsWith('--'))
-      .sort()
-      .join('\n');
-    return CryptoJS.SHA256(sanitized).toString(CryptoJS.enc.Hex);
+    throw new TypeError('Runtime state must be valid JSON before canonical hashing');
   }
+  return sha256Canonical(parsed);
 }
 
 /**
