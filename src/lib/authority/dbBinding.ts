@@ -1,5 +1,3 @@
-import { sha256Canonical, canonicalStringify } from '../dr/canonicalHash';
-
 export interface AuthoritySurfaceInfo {
   surfaceId: string;
   name: string;
@@ -11,7 +9,9 @@ export interface AuthoritySurfaceInfo {
 
 export interface DbRecomputationReport {
   timestamp: string;
-  totalSurfaces: number;\n  evidenceSource: 'STATIC_DECLARATION';\n  runtimeObserved: false;
+  totalSurfaces: number;
+  evidenceSource: 'STATIC_DECLARATION';
+  runtimeObserved: false;
   dbRpcExecuteGrantees: string[] | null;
   anonymousExecuteCount: number | null;
   authenticatedExecuteCount: number | null;
@@ -23,24 +23,30 @@ export interface DbRecomputationReport {
   registeredSurfaces: AuthoritySurfaceInfo[];
 }
 
+/**
+ * Legacy report shape retained for UI compatibility.
+ * Values are static declarations only; this function performs no DB query.
+ */
 export function recomputeDbHashes(): DbRecomputationReport {
   const registeredSurfaces: AuthoritySurfaceInfo[] = [
     { surfaceId: 'km-authority-gate', name: 'KeyMatrix Authority Gate', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
-    { surfaceId: 'km-tee-isolation', name: 'TEE Enclave Memory Isolation', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-shura-vote-engine', name: 'Shura Ratification Engine', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-zakat-vault', name: 'PrimeCore Zakat Vault', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-waqf-vault', name: 'PrimeCore Waqf Vault', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-treasury-vault', name: 'PrimeCore Treasury Vault', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-faraaid-engine', name: 'Family Faraaid Inheritance Engine', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-burial-support', name: 'Civilization Burial Support Vault', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-dr-sync-probe', name: 'Disaster Recovery Sync Probe', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-por-resonance', name: 'Proof of Resonance Diagnostic Probe', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
-    { surfaceId: 'km-wan-byz-validator', name: 'WAN Byzantine Consensus Engine', rpcGranteeCheck: true, requestHashGuardActive: true, evidenceHashGuardActive: true, status: 'REMEDIATED' },
+    { surfaceId: 'km-tee-isolation', name: 'TEE Enclave Memory Isolation', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-shura-vote-engine', name: 'Shura Ratification Engine', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-zakat-vault', name: 'PrimeCore Zakat Vault', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-waqf-vault', name: 'PrimeCore Waqf Vault', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-treasury-vault', name: 'PrimeCore Treasury Vault', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-faraaid-engine', name: 'Family Faraaid Inheritance Engine', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-burial-support', name: 'Civilization Burial Support Vault', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-dr-sync-probe', name: 'Disaster Recovery Sync Probe', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-por-resonance', name: 'Proof of Resonance Diagnostic Probe', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
+    { surfaceId: 'km-wan-byz-validator', name: 'WAN Byzantine Consensus Engine', rpcGranteeCheck: null, requestHashGuardActive: null, evidenceHashGuardActive: null, status: 'DECLARED' },
   ];
 
   return {
     timestamp: new Date().toISOString(),
-    totalSurfaces: registeredSurfaces.length,\n    evidenceSource: 'STATIC_DECLARATION',\n    runtimeObserved: false,
+    totalSurfaces: registeredSurfaces.length,
+    evidenceSource: 'STATIC_DECLARATION',
+    runtimeObserved: false,
     dbRpcExecuteGrantees: null,
     anonymousExecuteCount: null,
     authenticatedExecuteCount: null,
