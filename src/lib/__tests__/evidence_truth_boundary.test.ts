@@ -58,6 +58,7 @@ describe('Evidence truth boundary', () => {
     expect(replay.verdict).toBe('LOCAL_INTEGRITY_MATCH_ONLY');
     const historical = getHistoricalVerification();
     expect(historical.verdict).toBe('HOLD_NO_RUNTIME_EVIDENCE');
+    expect(historical.match).toBeNull();
     expect(historical.runtimeObserved).toBe(false);
   });
 
