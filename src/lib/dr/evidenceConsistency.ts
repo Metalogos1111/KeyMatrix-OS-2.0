@@ -1,4 +1,4 @@
-import CryptoJS from 'crypto-js';
+import { canonicalStringify, sha256Canonical } from './canonicalHash';
 
 export interface CrossSystemNodeState {
   systemId: 'PRIMARY_BAKU' | 'DR_FRANKFURT' | 'EDGE_SINGAPORE';
@@ -20,6 +20,8 @@ export interface CanonicalSerializationReport {
   unifiedCanonicalHash: string;
   authorityHashBindingStatus: 'FULLY_REMEDIATED' | 'PARTIALLY_REMEDIATED' | 'OPEN';
   crossSystemVerdict: 'PASS' | 'HOLD_EVIDENCE_CLOSURE_IN_PROGRESS';
+  evidenceSource: 'SYNTHETIC_FIXTURE';
+  runtimeObserved: false;
   appliedRules: string[];
   nodes: CrossSystemNodeState[];
 }
@@ -34,45 +36,11 @@ export interface CanonicalSerializationReport {
  * 6. Explicit NULL representation standardization
  */
 export function canonicalSerializeJson(input: any): string {
-  if (input === null || input === undefined) {
-    return 'null';
-  }
-
-  if (typeof input === 'number') {
-    if (!Number.isFinite(input)) return 'null';
-    // Format floats to fixed 6 digits if decimal to avoid platform precision drift
-    return Number.isInteger(input) ? input.toString() : parseFloat(input.toFixed(6)).toString();
-  }
-
-  if (typeof input === 'boolean') {
-    return input ? 'true' : 'false';
-  }
-
-  if (typeof input === 'string') {
-    // UTF-8 NFC Unicode normalization
-    return JSON.stringify(input.normalize('NFC'));
-  }
-
-  if (Array.isArray(input)) {
-    const serializedItems = input.map((item) => canonicalSerializeJson(item));
-    return `[${serializedItems.join(',')}]`;
-  }
-
-  if (typeof input === 'object') {
-    const keys = Object.keys(input).sort();
-    const serializedPairs = keys.map((key) => {
-      const serializedKey = JSON.stringify(key.normalize('NFC'));
-      const serializedVal = canonicalSerializeJson(input[key]);
-      return `${serializedKey}:${serializedVal}`;
-    });
-    return `{${serializedPairs.join(',')}}`;
-  }
-
-  return JSON.stringify(input);
+  return canonicalStringify(input);
 }
 
 /**
- * Normalizes PostgreSQL text dump row strings into canonical HASH-001 format
+ * Legacy diagnostic normalization only; sorting SQL dump lines is not a canonical state serializer.
  */
 export function canonicalPostgresText(rawRow: string): string {
   return rawRow
@@ -88,12 +56,12 @@ export function canonicalPostgresText(rawRow: string): string {
  */
 export function computeCanonicalHash(payload: Record<string, any>): string {
   const canonicalString = canonicalSerializeJson(payload);
-  return `0x${CryptoJS.SHA256(canonicalString).toString(CryptoJS.enc.Hex)}`;
+  return `0x${sha256Canonical(payload)}`;
 }
 
 /**
- * Simulates and executes the cross-system consistency reconciliation
- * Resolves PA-P2 mismatch and proves hash convergence between Primary and DR
+ * Compares two local synthetic fixtures only. This does not read Primary, DR,
+ * runtime state, PostgreSQL, TEE evidence, or an independent witness.
  */
 export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
   // Raw state exhibiting the HASH-001 defect (different whitespace and key order between Primary DB and DR log dump)
@@ -136,13 +104,13 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawHash: primaryRawHash,
       canonicalHash: unifiedCanonicalHash,
       serializationType: 'CANONICAL_HASH_001',
-      verified: hashesMatch,
+      verified: false,
     },
     {
       systemId: 'DR_FRANKFURT',
       nodeName: 'Disaster Recovery (Frankfurt Enclave)',
       role: 'DISASTER_RECOVERY',
-      rawStatus: 'PASS_CONTROLLED_EXTERNAL_RECOVERY',
+      rawStatus: 'PENDING_RUNTIME_RECOVERY',
       rawHash: drRawHash,
       canonicalHash: drCanonicalHash,
       serializationType: 'CANONICAL_HASH_001',
@@ -152,7 +120,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       systemId: 'EDGE_SINGAPORE',
       nodeName: 'Edge Mesh Node (Singapore Edge)',
       role: 'EDGE_REPLICA',
-      rawStatus: 'SYNCED',
+      rawStatus: 'PENDING_RUNTIME_RECOVERY',
       rawHash: drRawHash,
       canonicalHash: unifiedCanonicalHash,
       serializationType: 'CANONICAL_HASH_001',
@@ -167,14 +135,16 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
     drBeforeHash: drRawHash,
     reconciliationStatus: hashesMatch ? 'MATCHED' : 'DISCREPANCY',
     unifiedCanonicalHash,
-    authorityHashBindingStatus: hashesMatch ? 'FULLY_REMEDIATED' : 'PARTIALLY_REMEDIATED',
-    crossSystemVerdict: hashesMatch ? 'PASS' : 'HOLD_EVIDENCE_CLOSURE_IN_PROGRESS',
+    authorityHashBindingStatus: 'OPEN',
+    crossSystemVerdict: 'HOLD_EVIDENCE_CLOSURE_IN_PROGRESS',
+    evidenceSource: 'SYNTHETIC_FIXTURE',
+    runtimeObserved: false,
     appliedRules: [
       'RULE_01: Recursive lexicographical key ordering (RFC 8785 JSON Canonicalization Scheme)',
       'RULE_02: IEEE 754 float precision sanitization (6 decimal fixed truncation)',
       'RULE_03: Elimination of indentation, CR/LF differences and trailing commas',
       'RULE_04: UTF-8 NFC Unicode normalization across DB dumps',
-      'RULE_05: Cryptographic binding between PostgreSQL row text and TEE Enclave hash registry',
+      'RULE_05: No PostgreSQL, TEE, or external evidence binding is performed by this fixture',
     ],
     nodes,
   };
