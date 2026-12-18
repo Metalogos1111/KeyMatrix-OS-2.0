@@ -1,5 +1,5 @@
 import CryptoJS from 'crypto-js';
-import { sha256Canonical } from './canonicalHash';
+import { sha256CanonicalV2 } from './canonicalHash';
 
 export interface BaselineEvent {
   eventId: string;
@@ -54,7 +54,7 @@ export function hashBaselineEvent(
   authorDid: string,
   prevHash: string
 ): string {
-  return sha256Canonical({ seq, type, payload, timestamp, authorDid, prevHash });
+  return sha256CanonicalV2({ seq, type, payload, timestamp, authorDid, prevHash });
 }
 
 function computeMerkleRoot(hashes: string[]): string {
