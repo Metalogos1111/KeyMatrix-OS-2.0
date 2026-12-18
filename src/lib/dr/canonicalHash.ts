@@ -9,40 +9,79 @@ export const KM_AUTH_HASH_V1 = 'KM-AUTH-HASH-V1';
  * - Normalizes strings to UTF-8 NFC
  * - Number formatting without exponent drift
  */
+function assertUnicodeScalarString(value: string): void {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) {
+        throw new TypeError('Canonical JSON rejects unpaired UTF-16 surrogates');
+      }
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      throw new TypeError('Canonical JSON rejects unpaired UTF-16 surrogates');
+    }
+  }
+}
+
+function stringifyCanonical(value: any, ancestors: Set<object>): string {
+  if (value === null) return 'null';
+
+  switch (typeof value) {
+    case 'string':
+      assertUnicodeScalarString(value);
+      return JSON.stringify(value);
+    case 'boolean':
+      return value ? 'true' : 'false';
+    case 'number':
+      if (!Number.isFinite(value)) {
+        throw new TypeError('Canonical JSON requires finite numbers');
+      }
+      // ECMAScript JSON number serialization; do not round or truncate precision.
+      return JSON.stringify(value);
+    case 'object': {
+      if (ancestors.has(value)) {
+        throw new TypeError('Canonical JSON does not support cyclic values');
+      }
+      ancestors.add(value);
+      try {
+        if (Array.isArray(value)) {
+          return `[${value.map((item) => stringifyCanonical(item, ancestors)).join(',')}]`;
+        }
+
+        const prototype = Object.getPrototypeOf(value);
+        if (prototype !== Object.prototype && prototype !== null) {
+          throw new TypeError('Canonical JSON accepts only plain objects');
+        }
+        if (Object.getOwnPropertySymbols(value).length > 0) {
+          throw new TypeError('Canonical JSON does not support symbol keys');
+        }
+
+        const keys = Object.keys(value).sort();
+        const pairs = keys.map((key) => {
+          assertUnicodeScalarString(key);
+          if (value[key] === undefined || typeof value[key] === 'function') {
+            throw new TypeError(`Canonical JSON does not support undefined/function at key: ${key}`);
+          }
+          return `${JSON.stringify(key)}:${stringifyCanonical(value[key], ancestors)}`;
+        });
+        return `{${pairs.join(',')}}`;
+      } finally {
+        ancestors.delete(value);
+      }
+    }
+    default:
+      throw new TypeError(`Canonical JSON does not support values of type ${typeof value}`);
+  }
+}
+
+/**
+ * Deterministic JSON canonicalization using sorted UTF-16 object keys and
+ * ECMAScript number serialization. Unsupported or ambiguous values fail closed.
+ * This implementation does not claim full RFC 8785 conformance.
+ */
 export function canonicalStringify(obj: any): string {
-  if (obj === null || obj === undefined) {
-    return 'null';
-  }
-
-  if (typeof obj === 'boolean') {
-    return obj ? 'true' : 'false';
-  }
-
-  if (typeof obj === 'number') {
-    if (!Number.isFinite(obj)) return 'null';
-    return Number.isInteger(obj) ? obj.toString() : parseFloat(obj.toFixed(6)).toString();
-  }
-
-  if (typeof obj === 'string') {
-    return JSON.stringify(obj.normalize('NFC'));
-  }
-
-  if (Array.isArray(obj)) {
-    const serializedItems = obj.map((item) => canonicalStringify(item));
-    return `[${serializedItems.join(',')}]`;
-  }
-
-  if (typeof obj === 'object') {
-    const keys = Object.keys(obj).sort();
-    const keyPairs = keys.map((key) => {
-      const k = JSON.stringify(key.normalize('NFC'));
-      const v = canonicalStringify(obj[key]);
-      return `${k}:${v}`;
-    });
-    return `{${keyPairs.join(',')}}`;
-  }
-
-  return JSON.stringify(obj);
+  return stringifyCanonical(obj, new Set<object>());
 }
 
 /**
