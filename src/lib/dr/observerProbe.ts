@@ -1,10 +1,10 @@
-import { sha256Canonical } from './canonicalHash';
+import { sha256CanonicalV2 } from './canonicalHash';
 
 export interface DrProbeResult {
   region: 'ap-northeast-1' | 'eu-central-1';
   verifyJwt: boolean | null;
   invocation: 'PERFORMED' | 'NOT_PERFORMED';
-  evidenceSource: 'SYNTHETIC_FIXTURE';
+  evidenceSource: 'SYNTHETIC_FIXTURE';\n  hashVersion: 'KM-AUTH-HASH-V2';
   fixtureHashMatch: boolean;
   runtimeObserved: false;
   deploymentStatus: string;
@@ -38,7 +38,7 @@ export async function kmPa3DrProbe(
     },
   };
 
-  const recomputedHash = sha256Canonical(runtimeStatePayload);
+  const recomputedHash = sha256CanonicalV2(runtimeStatePayload);
   const fetchedHash = forceRemediated
     ? recomputedHash
     : (region === 'ap-northeast-1' ? STORED_HASH_PRIMARY : '8f00b7a892fbc1120038841cd991208a8e1003f0d2c20a11e89920182bb114e');
@@ -48,7 +48,7 @@ export async function kmPa3DrProbe(
     region,
     verifyJwt: null,
     invocation: 'NOT_PERFORMED',
-    evidenceSource: 'SYNTHETIC_FIXTURE',
+    evidenceSource: 'SYNTHETIC_FIXTURE',\n    hashVersion: 'KM-AUTH-HASH-V2',
     fixtureHashMatch,
     runtimeObserved: false,
     deploymentStatus: 'NOT_OBSERVED',
