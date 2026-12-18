@@ -7,7 +7,7 @@ export interface CrossSystemNodeState {
   rawStatus: 'PENDING_RUNTIME_RECOVERY' | 'PASS_CONTROLLED_EXTERNAL_RECOVERY' | 'SYNCED';
   rawHash: string;
   canonicalHash: string;
-  serializationType: 'UNCANONICALIZED_RAW' | 'CANONICAL_HASH_002' | 'CANONICAL_HASH_002';
+  serializationType: 'UNCANONICALIZED_RAW' | 'CANONICAL_HASH_001' | 'CANONICAL_HASH_002';
   verified: boolean;
 }
 
@@ -88,7 +88,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawStatus: 'PENDING_RUNTIME_RECOVERY',
       rawHash: primaryRawHash,
       canonicalHash: unifiedCanonicalHash,
-      serializationType: 'CANONICAL_HASH_001',
+      serializationType: 'CANONICAL_HASH_002',
       verified: false,
     },
     {
@@ -98,7 +98,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawStatus: 'PENDING_RUNTIME_RECOVERY',
       rawHash: drRawHash,
       canonicalHash: drCanonicalHash,
-      serializationType: 'CANONICAL_HASH_001',
+      serializationType: 'CANONICAL_HASH_002',
       verified: false,
     },
     {
@@ -108,7 +108,7 @@ export function reconcileCrossSystemEvidence(): CanonicalSerializationReport {
       rawStatus: 'PENDING_RUNTIME_RECOVERY',
       rawHash: drRawHash,
       canonicalHash: unifiedCanonicalHash,
-      serializationType: 'CANONICAL_HASH_001',
+      serializationType: 'CANONICAL_HASH_002',
       verified: false,
     },
   ];
