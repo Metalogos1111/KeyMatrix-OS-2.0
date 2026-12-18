@@ -1,4 +1,5 @@
 import CryptoJS from 'crypto-js';
+import { sha256Canonical } from './canonicalHash';
 
 export interface BaselineEvent {
   eventId: string;
@@ -28,21 +29,23 @@ export interface BaselineSnapshot {
 }
 
 export interface ReplayVerificationResult {
+  /** Kept false until an independent witness and signer are actually verified. */
   verified: boolean;
+  integrityValid: boolean;
+  independentProvenanceVerified: false;
+  verificationScope: 'LOCAL_FIXTURE_INTEGRITY_ONLY';
   eventsReplayed: number;
   calculatedEventLogHash: string;
   expectedEventLogHash: string;
   calculatedMerkleRoot: string;
   expectedMerkleRoot: string;
   chainIntegrity: boolean;
-  verdict: 'PASS' | 'FAIL_CHAIN_BROKEN' | 'FAIL_ROOT_MISMATCH';
+  verdict: 'LOCAL_INTEGRITY_MATCH_ONLY' | 'FAIL_CHAIN_BROKEN' | 'FAIL_ROOT_MISMATCH';
   elapsedMs: number;
   auditTrail: string[];
 }
 
-/**
- * Calculates deterministic SHA-256 hash of an event with its prevHash
- */
+/** Deterministic event hash; it does not establish author identity or signature validity. */
 export function hashBaselineEvent(
   seq: number,
   type: string,
@@ -51,19 +54,31 @@ export function hashBaselineEvent(
   authorDid: string,
   prevHash: string
 ): string {
-  const canonicalString = JSON.stringify({
-    seq,
-    type,
-    payload,
-    timestamp,
-    authorDid,
-    prevHash,
-  });
-  return CryptoJS.SHA256(canonicalString).toString(CryptoJS.enc.Hex);
+  return sha256Canonical({ seq, type, payload, timestamp, authorDid, prevHash });
+}
+
+function computeMerkleRoot(hashes: string[]): string {
+  if (hashes.length === 0) {
+    return `mrk_0x${CryptoJS.SHA256('empty').toString(CryptoJS.enc.Hex)}`;
+  }
+
+  let layer = hashes.map((hash) => CryptoJS.SHA256(`leaf:${hash}`).toString(CryptoJS.enc.Hex));
+  while (layer.length > 1) {
+    const next: string[] = [];
+    for (let i = 0; i < layer.length; i += 2) {
+      const left = layer[i];
+      const right = layer[i + 1] ?? left;
+      next.push(CryptoJS.SHA256(`node:${left}:${right}`).toString(CryptoJS.enc.Hex));
+    }
+    layer = next;
+  }
+  return `mrk_0x${layer[0]}`;
 }
 
 /**
- * Captures an independent baseline snapshot from a chain of events
+ * Builds a local synthetic baseline candidate from supplied fixture events.
+ * This is not an independent capture, not immutable storage, and not a signature.
+ * The legacy function name is retained for compatibility.
  */
 export function captureIndependentBaseline(
   rawEvents: Array<Omit<BaselineEvent, 'prevHash' | 'eventHash'>>,
@@ -72,8 +87,7 @@ export function captureIndependentBaseline(
   let prevHash = previousSnapshotHash;
   const chainedEvents: BaselineEvent[] = [];
 
-  for (let i = 0; i < rawEvents.length; i++) {
-    const raw = rawEvents[i];
+  for (const raw of rawEvents) {
     const eventHash = hashBaselineEvent(
       raw.sequenceNumber,
       raw.eventType,
@@ -82,24 +96,16 @@ export function captureIndependentBaseline(
       raw.authorDid,
       prevHash
     );
-
-    const fullEvent: BaselineEvent = {
-      ...raw,
-      prevHash,
-      eventHash,
-    };
-
+    const fullEvent: BaselineEvent = { ...raw, prevHash, eventHash };
     chainedEvents.push(fullEvent);
     prevHash = eventHash;
   }
 
-  // Calculate Merkle Root of event hashes
-  const eventHashes = chainedEvents.map((e) => e.eventHash);
+  const eventHashes = chainedEvents.map((event) => event.eventHash);
   const eventLogHash = CryptoJS.SHA256(eventHashes.join('')).toString(CryptoJS.enc.Hex);
-  const stateRoot = CryptoJS.SHA256(`STATE_SNAPSHOT_${eventLogHash}_${Date.now()}`).toString(CryptoJS.enc.Hex);
-  const merkleRoot = `mrk_0x${CryptoJS.SHA256(eventHashes.concat(stateRoot).join(':')).toString(CryptoJS.enc.Hex).substring(0, 32)}`;
-
-  const snapshotId = `KM-RUNTIME-SNAPSHOT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-INDEP01`;
+  const stateRoot = CryptoJS.SHA256(`STATE_SNAPSHOT_${eventLogHash}`).toString(CryptoJS.enc.Hex);
+  const merkleRoot = computeMerkleRoot([...eventHashes, stateRoot]);
+  const snapshotId = `KM-BASELINE-CANDIDATE-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
 
   return {
     snapshotId,
@@ -110,16 +116,18 @@ export function captureIndependentBaseline(
     merkleRoot,
     eventLogHash,
     stateRoot,
-    immutable: true,
-    provenance: 'VERIFIED_INDEPENDENT_CAPTURE',
-    verifiedBy: 'did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK',
-    signature: `sig_ed25519_${CryptoJS.SHA256(merkleRoot + eventLogHash).toString(CryptoJS.enc.Hex).substring(0, 48)}`,
+    immutable: false,
+    provenance: 'SOURCE_CLAIM',
+    verifiedBy: 'NOT_ESTABLISHED',
+    signature: 'UNSIGNED',
     events: chainedEvents,
   };
 }
 
 /**
- * Replays events from genesis to verify independent provenance and tamper-resistance
+ * Checks local event-chain and digest consistency only.
+ * A local match does not establish independent provenance, signer identity,
+ * hardware attestation, or runtime capture.
  */
 export function verifyAndReplayBaseline(snapshot: BaselineSnapshot): ReplayVerificationResult {
   const startTime = performance.now();
@@ -127,15 +135,13 @@ export function verifyAndReplayBaseline(snapshot: BaselineSnapshot): ReplayVerif
   let currentPrevHash = snapshot.previousSnapshotHash;
   let chainValid = true;
 
-  auditTrail.push(`[REPLAY] Начало независимой верификации baseline ${snapshot.snapshotId}`);
-  auditTrail.push(`[REPLAY] Проверка последовательности ${snapshot.events.length} системных событий...`);
+  auditTrail.push(`[LOCAL CHECK] Baseline fixture ${snapshot.snapshotId}`);
+  auditTrail.push(`[LOCAL CHECK] Replaying ${snapshot.events.length} supplied events`);
 
-  for (let i = 0; i < snapshot.events.length; i++) {
-    const event = snapshot.events[i];
-
+  for (const event of snapshot.events) {
     if (event.prevHash !== currentPrevHash) {
       chainValid = false;
-      auditTrail.push(`[ERROR] Нарушение цепочки на событии #${event.sequenceNumber}: ожидался prevHash ${currentPrevHash.substring(0, 12)}..., получен ${event.prevHash.substring(0, 12)}...`);
+      auditTrail.push(`[ERROR] Broken previous-hash link at event #${event.sequenceNumber}`);
       break;
     }
 
@@ -150,48 +156,47 @@ export function verifyAndReplayBaseline(snapshot: BaselineSnapshot): ReplayVerif
 
     if (recomputedHash !== event.eventHash) {
       chainValid = false;
-      auditTrail.push(`[ERROR] Несовпадение хэша на событии #${event.sequenceNumber}: ожидался ${event.eventHash.substring(0, 12)}..., вычислен ${recomputedHash.substring(0, 12)}...`);
+      auditTrail.push(`[ERROR] Event hash mismatch at event #${event.sequenceNumber}`);
       break;
     }
 
     currentPrevHash = event.eventHash;
-    auditTrail.push(`[OK] Событие #${event.sequenceNumber} [${event.eventType}] хэш подтвержден: ${event.eventHash.substring(0, 10)}...`);
+    auditTrail.push(`[OK] Local event hash matches at #${event.sequenceNumber}`);
   }
 
-  const recomputedEventHashes = snapshot.events.map((e) => e.eventHash);
+  const recomputedEventHashes = snapshot.events.map((event) => event.eventHash);
   const calculatedEventLogHash = CryptoJS.SHA256(recomputedEventHashes.join('')).toString(CryptoJS.enc.Hex);
-  const calculatedMerkleRoot = `mrk_0x${CryptoJS.SHA256(recomputedEventHashes.concat(snapshot.stateRoot).join(':')).toString(CryptoJS.enc.Hex).substring(0, 32)}`;
-
+  const calculatedMerkleRoot = computeMerkleRoot([...recomputedEventHashes, snapshot.stateRoot]);
   const logHashMatches = calculatedEventLogHash === snapshot.eventLogHash;
   const rootMatches = calculatedMerkleRoot === snapshot.merkleRoot;
-
-  const passed = chainValid && logHashMatches && rootMatches;
+  const integrityValid = chainValid && logHashMatches && rootMatches;
   const elapsedMs = Math.round((performance.now() - startTime) * 100) / 100;
 
-  if (passed) {
-    auditTrail.push(`[PASS] Все инварианты доказаны. Merkle Root: ${calculatedMerkleRoot}`);
-    auditTrail.push(`[PASS] Provenance статус повышен с SOURCE_CLAIM до VERIFIED_INDEPENDENT_CAPTURE`);
+  if (integrityValid) {
+    auditTrail.push(`[LOCAL MATCH] Fixture integrity matches. Root: ${calculatedMerkleRoot}`);
+    auditTrail.push('[HOLD] Independent provenance and signer verification have not been performed.');
   } else {
-    auditTrail.push(`[FAIL] Несоответствие корней: LogMatch=${logHashMatches}, RootMatch=${rootMatches}, ChainValid=${chainValid}`);
+    auditTrail.push(`[FAIL] Local consistency mismatch: LogMatch=${logHashMatches}, RootMatch=${rootMatches}, ChainValid=${chainValid}`);
   }
 
   return {
-    verified: passed,
+    verified: false,
+    integrityValid,
+    independentProvenanceVerified: false,
+    verificationScope: 'LOCAL_FIXTURE_INTEGRITY_ONLY',
     eventsReplayed: snapshot.events.length,
     calculatedEventLogHash,
     expectedEventLogHash: snapshot.eventLogHash,
     calculatedMerkleRoot,
     expectedMerkleRoot: snapshot.merkleRoot,
     chainIntegrity: chainValid,
-    verdict: passed ? 'PASS' : (!chainValid ? 'FAIL_CHAIN_BROKEN' : 'FAIL_ROOT_MISMATCH'),
+    verdict: integrityValid ? 'LOCAL_INTEGRITY_MATCH_ONLY' : (!chainValid ? 'FAIL_CHAIN_BROKEN' : 'FAIL_ROOT_MISMATCH'),
     elapsedMs,
     auditTrail,
   };
 }
 
-/**
- * Canonical sample baseline event set for KeyMatrix v0.6
- */
+/** Synthetic sample events; they are not evidence of a live production baseline. */
 export const DEFAULT_BASELINE_EVENTS: Array<Omit<BaselineEvent, 'prevHash' | 'eventHash'>> = [
   {
     eventId: 'evt-001',
@@ -235,7 +240,9 @@ export const DEFAULT_BASELINE_EVENTS: Array<Omit<BaselineEvent, 'prevHash' | 'ev
   },
 ];
 
-export const INITIAL_VERIFIED_BASELINE: BaselineSnapshot = captureIndependentBaseline(DEFAULT_BASELINE_EVENTS);
+export const INITIAL_BASELINE_CANDIDATE: BaselineSnapshot = captureIndependentBaseline(DEFAULT_BASELINE_EVENTS);
+/** @deprecated Legacy name; this is a candidate fixture, not a verified baseline. */
+export const INITIAL_VERIFIED_BASELINE = INITIAL_BASELINE_CANDIDATE;
 
 export function getHistoricalVerification(): {
   date: string;
@@ -244,13 +251,18 @@ export function getHistoricalVerification(): {
   restoredHash: string;
   provenance: string;
   match: boolean;
+  runtimeObserved: false;
+  verificationScope: 'STATIC_HISTORICAL_FIXTURE';
 } {
+  const fixtureHash = 'cb118293954bdf367f469da0c78e74d31e4f880cec923de107ed8f2482f0020d';
   return {
     date: '2026-08-29',
-    verdict: 'PASS',
-    baselineHash: 'cb118293954bdf367f469da0c78e74d31e4f880cec923de107ed8f2482f0020d',
-    restoredHash: 'cb118293954bdf367f469da0c78e74d31e4f880cec923de107ed8f2482f0020d',
-    provenance: 'VERIFIED_INDEPENDENT_CAPTURE',
+    verdict: 'HOLD_NO_RUNTIME_EVIDENCE',
+    baselineHash: fixtureHash,
+    restoredHash: fixtureHash,
+    provenance: 'SOURCE_CLAIM',
     match: true,
+    runtimeObserved: false,
+    verificationScope: 'STATIC_HISTORICAL_FIXTURE',
   };
 }
