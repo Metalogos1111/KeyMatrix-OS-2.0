@@ -252,7 +252,7 @@ export function getHistoricalVerification(): {
   baselineHash: string;
   restoredHash: string;
   provenance: string;
-  match: boolean;
+  match: null;
   runtimeObserved: false;
   verificationScope: 'STATIC_HISTORICAL_FIXTURE';
 } {
@@ -263,7 +263,7 @@ export function getHistoricalVerification(): {
     baselineHash: fixtureHash,
     restoredHash: fixtureHash,
     provenance: 'SOURCE_CLAIM',
-    match: true,
+    match: null,
     runtimeObserved: false,
     verificationScope: 'STATIC_HISTORICAL_FIXTURE',
   };
