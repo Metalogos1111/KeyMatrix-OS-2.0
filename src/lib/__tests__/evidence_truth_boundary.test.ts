@@ -14,6 +14,7 @@ describe('Evidence truth boundary', () => {
   it('rejects values that cannot be represented unambiguously as canonical JSON', () => {
     expect(() => canonicalStringify({ value: undefined })).toThrow();
     expect(() => canonicalStringify({ value: Number.NaN })).toThrow();
+    expect(() => canonicalStringify(new Array(1))).toThrow();
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     expect(() => canonicalStringify(cyclic)).toThrow();
