@@ -49,6 +49,7 @@ describe('Evidence truth boundary', () => {
     const baseline = captureIndependentBaseline(DEFAULT_BASELINE_EVENTS);
     const replay = verifyAndReplayBaseline(baseline);
     expect(baseline.provenance).toBe('SOURCE_CLAIM');
+    expect(baseline.hashVersion).toBe('KM-AUTH-HASH-V2');
     expect(baseline.immutable).toBe(false);
     expect(baseline.signature).toBe('UNSIGNED');
     expect(replay.integrityValid).toBe(true);
