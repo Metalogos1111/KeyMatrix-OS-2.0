@@ -6,12 +6,18 @@ import { kmPa3DrProbe } from '../dr/observerProbe';
 import { captureIndependentBaseline, DEFAULT_BASELINE_EVENTS, verifyAndReplayBaseline, getHistoricalVerification } from '../dr/baselineProvenance';
 
 describe('Evidence truth boundary', () => {
-  it('preserves distinct fractional values and Unicode code-point sequences', () => {
+  it('preserves distinct fractional values and Unicode code-point sequences in V2', () => {
     expect(canonicalStringifyV2({ value: 1.0000001 })).not.toBe(canonicalStringifyV2({ value: 1.0000002 }));
-    expect(canonicalStringify({ value: '\u00e9' })).not.toBe(canonicalStringify({ value: 'e\u0301' }));
+    expect(canonicalStringifyV2({ value: '\u00e9' })).not.toBe(canonicalStringifyV2({ value: 'e\u0301' }));
   });
 
-  it('keeps legacy V1 hashes stable and exposes their compatibility sample', () => {\n    expect(verifyCanonicalHashSample().matchesExpected).toBe(true);\n    expect(canonicalStringifyV1({ value: 1.0000001 })).toBe(canonicalStringifyV1({ value: 1.0000002 }));\n    expect(canonicalStringifyV2({ value: 1.0000001 })).not.toBe(canonicalStringifyV2({ value: 1.0000002 }));\n  });\n\n  it('rejects values that cannot be represented unambiguously as canonical JSON', () => {
+  it('keeps legacy V1 hashes stable and exposes their compatibility sample', () => {
+    expect(verifyCanonicalHashSample().matchesExpected).toBe(true);
+    expect(canonicalStringifyV1({ value: 1.0000001 })).toBe(canonicalStringifyV1({ value: 1.0000002 }));
+    expect(canonicalStringifyV2({ value: 1.0000001 })).not.toBe(canonicalStringifyV2({ value: 1.0000002 }));
+  });
+
+  it('rejects values that cannot be represented unambiguously as canonical JSON', () => {
     expect(() => canonicalStringifyV2({ value: undefined })).toThrow();
     expect(() => canonicalStringifyV2({ value: Number.NaN })).toThrow();
     expect(() => canonicalStringifyV2(new Array(1))).toThrow();
@@ -58,6 +64,7 @@ describe('Evidence truth boundary', () => {
     const report = await kmPa3DrProbe('eu-central-1');
     expect(report.invocation).toBe('NOT_PERFORMED');
     expect(report.evidenceSource).toBe('SYNTHETIC_FIXTURE');
+    expect(report.hashVersion).toBe('KM-AUTH-HASH-V2');
     expect(report.runtimeObserved).toBe(false);
     expect(report.match).toBe(false);
     expect(report.outcome).toBe('HOLD');
