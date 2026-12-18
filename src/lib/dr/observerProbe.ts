@@ -4,7 +4,8 @@ export interface DrProbeResult {
   region: 'ap-northeast-1' | 'eu-central-1';
   verifyJwt: boolean | null;
   invocation: 'PERFORMED' | 'NOT_PERFORMED';
-  evidenceSource: 'SYNTHETIC_FIXTURE';\n  hashVersion: 'KM-AUTH-HASH-V2';
+  evidenceSource: 'SYNTHETIC_FIXTURE';
+  hashVersion: 'KM-AUTH-HASH-V2';
   fixtureHashMatch: boolean;
   runtimeObserved: false;
   deploymentStatus: string;
@@ -48,7 +49,8 @@ export async function kmPa3DrProbe(
     region,
     verifyJwt: null,
     invocation: 'NOT_PERFORMED',
-    evidenceSource: 'SYNTHETIC_FIXTURE',\n    hashVersion: 'KM-AUTH-HASH-V2',
+    evidenceSource: 'SYNTHETIC_FIXTURE',
+    hashVersion: 'KM-AUTH-HASH-V2',
     fixtureHashMatch,
     runtimeObserved: false,
     deploymentStatus: 'NOT_OBSERVED',
