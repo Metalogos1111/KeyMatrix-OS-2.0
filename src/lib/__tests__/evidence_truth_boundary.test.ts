@@ -3,6 +3,7 @@ import { canonicalStringify } from '../dr/canonicalHash';
 import { reconcileCrossSystemEvidence } from '../dr/evidenceConsistency';
 import { recomputeDbHashes } from '../authority/dbBinding';
 import { kmPa3DrProbe } from '../dr/observerProbe';
+import { captureIndependentBaseline, DEFAULT_BASELINE_EVENTS, verifyAndReplayBaseline, getHistoricalVerification } from '../dr/baselineProvenance';
 
 describe('Evidence truth boundary', () => {
   it('preserves distinct fractional values and Unicode code-point sequences', () => {
@@ -35,6 +36,21 @@ describe('Evidence truth boundary', () => {
     expect(report.recomputedRecordsCount).toBeNull();
     expect(report.requestHashMismatchGuards).toBeNull();
     expect(report.registeredSurfaces.every((surface) => surface.status === 'DECLARED')).toBe(true);
+  });
+
+  it('keeps local baseline integrity separate from independent provenance', () => {
+    const baseline = captureIndependentBaseline(DEFAULT_BASELINE_EVENTS);
+    const replay = verifyAndReplayBaseline(baseline);
+    expect(baseline.provenance).toBe('SOURCE_CLAIM');
+    expect(baseline.immutable).toBe(false);
+    expect(baseline.signature).toBe('UNSIGNED');
+    expect(replay.integrityValid).toBe(true);
+    expect(replay.verified).toBe(false);
+    expect(replay.independentProvenanceVerified).toBe(false);
+    expect(replay.verdict).toBe('LOCAL_INTEGRITY_MATCH_ONLY');
+    const historical = getHistoricalVerification();
+    expect(historical.verdict).toBe('HOLD_NO_RUNTIME_EVIDENCE');
+    expect(historical.runtimeObserved).toBe(false);
   });
 
   it('does not claim a live DR invocation from a local fixture', async () => {
